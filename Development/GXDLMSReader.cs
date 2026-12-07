@@ -26,14 +26,15 @@
 // --------------------------------------------------------------------------
 
 using Gurux.Common;
+using Gurux.DLMS.Compression.Enums;
 using Gurux.DLMS.Enums;
 using Gurux.DLMS.Secure;
 using System;
 using System.Diagnostics;
 using System.IO;
-using Resources = Gurux.DLMS.DeviceAccess.Properties.Resources;
 using System.Threading;
 using System.Threading.Tasks;
+using Resources = Gurux.DLMS.DeviceAccess.Properties.Resources;
 using Task = System.Threading.Tasks.Task;
 
 namespace Gurux.DLMS.DeviceAccess
@@ -208,7 +209,20 @@ namespace Gurux.DLMS.DeviceAccess
             initializeMedia = options.InitializeMedia;
             initializeMediaAsync = options.InitializeMediaAsync;
             media.OnMediaStateChange += MediaStateChanged;
+
+            client.OnCompression += (args) =>
+            {
+                if (args.Operation == CompressionOperation.Compress)
+                {
+
+                }
+                else
+                {
+
+                }
+            };
         }
+
         /// <summary>Rejects operations after this reader has been disposed.</summary>
         /// <exception cref="ObjectDisposedException">The reader has been disposed.</exception>
         private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(disposed, this);

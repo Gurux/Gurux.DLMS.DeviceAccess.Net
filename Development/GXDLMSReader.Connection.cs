@@ -296,8 +296,8 @@ namespace Gurux.DLMS.DeviceAccess
             };
             using (Media.BeginSynchronous())
             {
-                await SendMediaAsync(data, null).ConfigureAwait(false);
-                if (!(await ReceiveAsync(p).ConfigureAwait(false)))
+                await SendOpticalAsync(data, null).ConfigureAwait(false);
+                if (!(await ReceiveOpticalAsync(p).ConfigureAwait(false)))
                 {
                     //Try to move away from mode E.
                     try
@@ -315,8 +315,8 @@ namespace Gurux.DLMS.DeviceAccess
                         Log(str);
                     }
 
-                    await SendMediaAsync(data, null).ConfigureAwait(false);
-                    if (!(await ReceiveAsync(p).ConfigureAwait(false)))
+                    await SendOpticalAsync(data, null).ConfigureAwait(false);
+                    if (!(await ReceiveOpticalAsync(p).ConfigureAwait(false)))
                     {
                         throw new Exception(str);
                     }
@@ -326,7 +326,7 @@ namespace Gurux.DLMS.DeviceAccess
                 if (p.Reply == data)
                 {
                     p.Reply = null;
-                    if (!(await ReceiveAsync(p).ConfigureAwait(false)))
+                    if (!(await ReceiveOpticalAsync(p).ConfigureAwait(false)))
                     {
                         //Try to move away from mode E.
                         GXReplyData reply = new GXReplyData();
@@ -362,7 +362,7 @@ namespace Gurux.DLMS.DeviceAccess
             if (pos >= identification.Length || identification.Length - pos < 5 || identification[pos] != '/')
             {
                 p.WaitTime = connectOptions.OpticalHeadInvalidResponseWaitTime;
-                await ReceiveAsync(p).ConfigureAwait(false);
+                await ReceiveOpticalAsync(p).ConfigureAwait(false);
                 await DiscIECAsync().ConfigureAwait(false);
                 throw new Exception(Resources.InvalidOpticalResponse);
             }
@@ -437,10 +437,10 @@ namespace Gurux.DLMS.DeviceAccess
             using (Media.BeginSynchronous())
             {
                 p.Reply = null;
-                await SendMediaAsync(arr, null).ConfigureAwait(false);
+                await SendOpticalAsync(arr, null).ConfigureAwait(false);
                 await WaitAsync(connectOptions.OpticalHeadSwitchDelay).ConfigureAwait(false);
                 p.WaitTime = connectOptions.OpticalHeadEchoWaitTime;
-                await ReceiveAsync(p).ConfigureAwait(false);
+                await ReceiveOpticalAsync(p).ConfigureAwait(false);
                 if (p.Reply != null)
                 {
                     if (Trace > TraceLevel.Info)
@@ -455,6 +455,39 @@ namespace Gurux.DLMS.DeviceAccess
                 await WaitAsync(connectOptions.OpticalHeadReadyDelay).ConfigureAwait(false);
             }
         }
+        /// <summary>Sends IEC initialization bytes and reports their physical representation to packet observers.</summary>
+        /// <param name="data">ASCII text or bytes sent to the optical meter.</param>
+        /// <param name="receiver">Transport destination, or null for the configured destination.</param>
+        /// <returns>A task completed after transmission.</returns>
+        /// <exception cref="OperationCanceledException">The active operation is canceled.</exception>
+        /// <exception cref="TimeoutException">Transmission exceeds its packet timeout.</exception>
+        private async Task SendOpticalAsync(object data, string? receiver)
+        {
+            await SendMediaAsync(data, receiver).ConfigureAwait(false);
+            var observer = OnPacketTrace;
+            if (observer != null)
+            {
+                byte[] bytes = data as byte[] ?? System.Text.Encoding.ASCII.GetBytes(Convert.ToString(data, CultureInfo.InvariantCulture) ?? string.Empty);
+                InvokeObserver(observer, new GXPacketTrace(true, bytes));
+            }
+        }
+
+        /// <summary>Receives an IEC line and reports its ASCII wire bytes without DLMS parsing.</summary>
+        /// <param name="parameters">Line terminator, receive timeout and destination for the optical response.</param>
+        /// <returns>True when a response is received before the timeout; otherwise false.</returns>
+        /// <exception cref="OperationCanceledException">The active operation is canceled.</exception>
+        private async Task<bool> ReceiveOpticalAsync(ReceiveParameters<string> parameters)
+        {
+            bool received = await ReceiveAsync(parameters).ConfigureAwait(false);
+            var observer = OnPacketTrace;
+            if (received && parameters.Reply != null && observer != null)
+            {
+                InvokeObserver(observer, new GXPacketTrace(false, System.Text.Encoding.ASCII.GetBytes(parameters.Reply)));
+            }
+
+            return received;
+        }
+
         /// <summary>Opens the transport if necessary and runs the custom initializer or optical-head initialization.</summary>
         /// <exception cref="OperationCanceledException">The operation cancellation token is canceled.</exception>
         /// <returns>A task representing completion of the operation.</returns>
