@@ -53,9 +53,16 @@
         <None Include="..\LICENSE" Pack="true" PackagePath="\" />
         <None Include="..\LICENSES\LicenseRef-Gurux-Commercial.txt" Pack="true" PackagePath="LICENSES\" />
     </ItemGroup>
-
     <ItemGroup>
-        <PackageReference Include="Gurux.Common" Version="9.0.2611.1802" />
-        <PackageReference Include="Gurux.DLMS" Version="9.0.2612.701" />
+        <PackageReference Include="Gurux.Common" Version="9.0.2612.1001" />
+        <PackageReference Include="Gurux.Compression.Net" Version="1.0.2612.1101" />
+        <PackageReference Include="Gurux.DLMS" Version="9.0.2612.1501" />
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Update="Properties\Resources.Designer.cs">
+            <DesignTime>True</DesignTime>
+            <AutoGen>True</AutoGen>
+            <DependentUpon>Resources.resx</DependentUpon>
+        </Compile>
     </ItemGroup>
 </Project>

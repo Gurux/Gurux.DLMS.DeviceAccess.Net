@@ -26,6 +26,7 @@
 // --------------------------------------------------------------------------
 
 using Gurux.Common;
+using Gurux.Compression;
 using Gurux.DLMS.Compression.Enums;
 using Gurux.DLMS.Enums;
 using Gurux.DLMS.Secure;
@@ -214,11 +215,13 @@ namespace Gurux.DLMS.DeviceAccess
             {
                 if (args.Operation == CompressionOperation.Compress)
                 {
-
+                    GXV44Encoder encoder = new();
+                    args.OutputData = encoder.Compress(args.InputData);
                 }
                 else
                 {
-
+                    GXV44Decoder decoder = new();
+                    args.OutputData = decoder.Decompress(args.InputData);
                 }
             };
         }
