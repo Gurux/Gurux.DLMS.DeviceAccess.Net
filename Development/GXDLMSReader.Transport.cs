@@ -132,7 +132,7 @@ namespace Gurux.DLMS.DeviceAccess
         /// <exception cref="ArgumentNullException">The reply accumulator is null.</exception>
         /// <returns>A task representing completion of the operation.</returns>
         public async Task ReadDLMSPacketAsync(byte[]? data, GXReplyData reply, CancellationToken cancellationToken = default) => await ExecuteAsync(async () => await ReadPacketCoreAsync(data, reply).ConfigureAwait(false), cancellationToken, requireConnection: false).ConfigureAwait(false);
-        /// <summary>Sends a frame and assembles its response under the buffered receive scope, delivering notifications and retrying rejected replies.</summary>
+        /// <summary>Sends a frame and assembles its response under the buffered receive scope, acknowledging confirmed pushes before delivering notifications and retrying rejected replies.</summary>
         /// <param name="data">Caller-generated request frame data; null is used when receiving a streaming continuation.</param>
         /// <param name="reply">Reply accumulator populated by the exchange.</param>
         /// <remarks>A null request returns immediately unless the reply is streaming. Each retry has a fresh packet timeout, still bounded by the enclosing operation deadline.</remarks>
@@ -267,26 +267,54 @@ namespace Gurux.DLMS.DeviceAccess
                             }
                         }
 
-                        bool complete = Client.GetData(received, reply, notify);
-                        if (notify.IsComplete && !notify.IsMoreData)
+                        bool complete;
+                        bool consumed;
+                        do
                         {
-                            OnNotificationReceived?.Invoke(notify);
-                            if (OnNotification != null)
+                            int previous = received.Position;
+                            consumed = false;
+                            bool hadResponse = reply.Data.Size != 0 || reply.IsMoreData;
+                            complete = Client.GetData(received, reply, notify);
+                            if (notify.IsComplete && !notify.IsMoreData)
                             {
-                                if (notify.PrimeDc != null)
+                                if (notify.Command == Command.DataNotification && (notify.InvokeId & 0x40000000) != 0)
                                 {
-                                    OnNotification(notify.PrimeDc);
+                                    foreach (byte[] frame in Client.DataNotificationConfirm(notify))
+                                    {
+                                        WriteTrace("TX: " + GXCommon.ToHex(frame, true));
+                                        var observer = OnPacketTrace;
+                                        if (observer != null)
+                                        {
+                                            InvokeObserver(observer, new GXPacketTrace(true, frame));
+                                        }
+                                        await SendMediaAsync(frame, null).ConfigureAwait(false);
+                                        lastSend = Stopwatch.GetTimestamp();
+                                    }
                                 }
-                                else
+                                OnNotificationReceived?.Invoke(notify);
+                                if (OnNotification != null)
                                 {
-                                    new GXDLMSTranslator(TranslatorOutputType.SimpleXml).DataToXml(notify.Data, out string xml);
-                                    OnNotification(xml);
+                                    if (notify.PrimeDc != null)
+                                    {
+                                        OnNotification(notify.PrimeDc);
+                                    }
+                                    else
+                                    {
+                                        new GXDLMSTranslator(TranslatorOutputType.SimpleXml).DataToXml(notify.Data, out string xml);
+                                        OnNotification(xml);
+                                    }
                                 }
-                            }
 
-                            notify.Clear();
-                            received.Trim();
-                        }
+                                consumed = received.Position > previous;
+                                notify.Clear();
+                                // Reset the value cursor left by a notification without losing earlier response blocks.
+                                if (!complete && !hadResponse)
+                                {
+                                    reply.Clear();
+                                }
+                                received.Trim();
+                            }
+                        } while (!complete && consumed && received.Size != 0);
 
                         if (complete)
                         {

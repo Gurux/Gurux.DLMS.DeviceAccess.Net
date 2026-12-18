@@ -346,7 +346,19 @@ namespace Gurux.DLMS.DeviceAccess
         /// <summary>Determines whether a DLMS error reports disconnection or an unsupported association service.</summary>
         /// <param name="error">Exception to inspect for association loss.</param>
         /// <returns>True when the error indicates loss of the association; otherwise false.</returns>
-        private static bool IsAssociationLost(Exception error) => error is GXDLMSException { ErrorCode: (int)ErrorCode.DisconnectMode } || error is GXDLMSConfirmedServiceError { ConfirmedServiceError: ConfirmedServiceError.InitiateError, ServiceError: ServiceError.Service, ServiceErrorValue: (byte)Service.Unsupported };
+        private static bool IsAssociationLost(Exception error) => error is
+            GXDLMSException { ErrorCode: (int)ErrorCode.DisconnectMode } or
+            GXDLMSConfirmedServiceError
+            {
+                ConfirmedServiceError: ConfirmedServiceError.InitiateError,
+                ServiceError: ServiceError.Service,
+                ServiceErrorValue: (byte)Service.Unsupported
+            } or
+            GXDLMSExceptionResponse
+            {
+                ExceptionStateError: ExceptionStateError.ServiceNotAllowed,
+                ExceptionServiceError: ExceptionServiceError.ServiceNotSupported
+            };
         /// <summary>Calculates the next receive or open timeout, capped by the active operation deadline.</summary>
         /// <returns>Positive remaining milliseconds, limited to WaitTime, or WaitTime when no deadline is active.</returns>
         /// <exception cref="TimeoutException">The active timeout or operation deadline has expired.</exception>
