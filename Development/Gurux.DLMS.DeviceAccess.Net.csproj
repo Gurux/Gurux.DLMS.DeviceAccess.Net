@@ -56,7 +56,7 @@
     <ItemGroup>
         <PackageReference Include="Gurux.Common" Version="9.0.2612.1001" />
         <PackageReference Include="Gurux.Compression.Net" Version="1.0.2612.1101" />
-        <PackageReference Include="Gurux.DLMS" Version="9.0.2612.1801" />
+        <PackageReference Include="Gurux.DLMS" Version="9.0.2612.2102" />
     </ItemGroup>
     <ItemGroup>
         <Compile Update="Properties\Resources.Designer.cs">
